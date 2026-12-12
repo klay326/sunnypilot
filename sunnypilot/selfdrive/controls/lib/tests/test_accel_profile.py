@@ -1,10 +1,6 @@
 import numpy as np
 from openpilot.sunnypilot.selfdrive.controls.lib.accel_profile import *
 
-class P:  # fake Params
-  def __init__(s, v): s.v = v
-  def get(s, k): return s.v
-
 def test_standard_matches_upstream():
   for v in np.linspace(0, 45, 91):
     assert abs(get_max_accel_profile(v, STANDARD) - float(np.interp(v, [0., 10.0, 25., 40.], [1.6, 1.2, 0.8, 0.6]))) < 1e-9
@@ -16,10 +12,15 @@ def test_eco_never_above_standard_at_city_speeds():
 def test_sport_capped():
   assert max(get_max_accel_profile(v, SPORT) for v in np.linspace(0, 45, 200)) <= SPORT_ABS_CAP
 
-def test_param_safety():
-  assert read_profile(P(None)) == STANDARD and read_profile(P(b"")) == STANDARD
-  assert read_profile(P(b"1")) == ECO and read_profile(P(b"2")) == SPORT
-  assert read_profile(P(b"9")) == STANDARD and read_profile(P(b"abc")) == STANDARD
+def test_file_safety(tmp_path=None):
+  import os, tempfile
+  d = tempfile.mkdtemp()
+  def w(txt):
+    p = os.path.join(d, "ap"); open(p, "w").write(txt); return p
+  assert read_profile(os.path.join(d, "missing")) == STANDARD
+  assert read_profile(w("")) == STANDARD and read_profile(w("abc")) == STANDARD and read_profile(w("9")) == STANDARD
+  assert read_profile(w("1\n")) == ECO and read_profile(w("2")) == SPORT and read_profile(w("0")) == STANDARD
+  assert read_profile(d) == STANDARD   # a directory, not a file -> still no exception
 
 if __name__ == "__main__":
   for n, f in list(globals().items()):
