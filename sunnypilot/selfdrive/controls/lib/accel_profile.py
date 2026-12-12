@@ -21,10 +21,14 @@ def get_max_accel_profile(v_ego: float, profile: int = STANDARD) -> float:
   return float(np.interp(v_ego, A_CRUISE_MAX_BP, A_CRUISE_MAX_VALS))
 
 
-def read_profile(params) -> int:
-  """Reads the AccelProfile param safely: anything invalid -> STANDARD."""
+ACCEL_PROFILE_FILE = "/data/accel_profile"   # plain text: 0 standard, 1 eco, 2 sport. (Not a Params key: Params rejects unregistered keys.)
+
+
+def read_profile(path: str = ACCEL_PROFILE_FILE) -> int:
+  """Safe on every failure path (missing file, bad text, permissions...): returns STANDARD, never raises."""
   try:
-    v = int(params.get("AccelProfile") or 0)
-  except (TypeError, ValueError):
+    with open(path) as f:
+      v = int(f.read().strip() or 0)
+  except Exception:
     return STANDARD
   return v if v in (STANDARD, ECO, SPORT) else STANDARD
