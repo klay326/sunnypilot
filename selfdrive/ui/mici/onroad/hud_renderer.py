@@ -10,6 +10,11 @@ from openpilot.system.ui.widgets import Widget
 from openpilot.common.filter_simple import FirstOrderFilter
 from cereal import log
 
+try:  # R4 radar badge is optional display-only; any failure must leave the stock HUD untouched
+  from openpilot.selfdrive.ui.mici.onroad.radar_badge import RadarBadge
+except Exception:
+  RadarBadge = None
+
 EventName = log.OnroadEvent.EventName
 
 # Constants
@@ -111,6 +116,7 @@ class HudRenderer(Widget):
     self._show_wheel_critical = False
 
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
+    self._radar_badge = RadarBadge() if RadarBadge else None
     self._font_medium: rl.Font = gui_app.font(FontWeight.MEDIUM)
     self._font_semi_bold: rl.Font = gui_app.font(FontWeight.SEMI_BOLD)
     self._font_display: rl.Font = gui_app.font(FontWeight.DISPLAY)
@@ -178,6 +184,12 @@ class HudRenderer(Widget):
       self._draw_set_speed(rect)
 
     self._draw_steering_wheel(rect)
+
+    if self._radar_badge:
+      try:
+        self._radar_badge.render(rect, self._font_bold, self._font_medium)
+      except Exception:
+        pass
 
   def _draw_steering_wheel(self, rect: rl.Rectangle) -> None:
     wheel_txt = self._txt_wheel_critical if self._show_wheel_critical else self._txt_wheel
