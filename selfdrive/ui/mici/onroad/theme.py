@@ -1,8 +1,8 @@
 """Personal theme for the mici onroad UI. Cosmetic only. Change ACCENT to re-color everything that uses it."""
 import pyray as rl
 
-ACCENT = (150, 90, 255)        # violet
-ACCENT_DARK = (96, 52, 190)
+ACCENT = (190, 24, 52)         # crimson (distinct from the pure red of real alerts)
+ACCENT_DARK = (110, 12, 30)
 
 
 def accent(a: int = 255) -> rl.Color:
