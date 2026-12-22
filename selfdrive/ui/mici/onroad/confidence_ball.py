@@ -6,12 +6,6 @@ from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.filter_simple import FirstOrderFilter
 
-try:  # personal theme is optional; any failure keeps the stock colors
-  from openpilot.selfdrive.ui.mici.onroad.theme import accent, accent_dark
-except Exception:
-  def accent(a: int = 255): return rl.Color(0, 255, 204, a)
-  def accent_dark(a: int = 255): return rl.Color(0, 255, 38, a)
-
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.confidence_ball import ConfidenceBallSP
 
 
@@ -67,8 +61,8 @@ class ConfidenceBall(Widget, ConfidenceBallSP):
     # confidence zones
     if ui_state.status == UIStatus.ENGAGED or self._demo:
       if self._confidence_filter.x > 0.5:
-        top_dot_color = accent()
-        bottom_dot_color = accent_dark()
+        top_dot_color = rl.Color(0, 255, 204, 255)
+        bottom_dot_color = rl.Color(0, 255, 38, 255)
       elif self._confidence_filter.x > 0.2:
         top_dot_color = rl.Color(255, 200, 0, 255)
         bottom_dot_color = rl.Color(255, 115, 0, 255)
