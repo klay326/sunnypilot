@@ -10,7 +10,7 @@ from openpilot.sunnypilot.selfdrive.car.cruise_ext import VCruiseHelperSP
 #          model predictions above this speed can be unpredictable
 # V_CRUISE's are in kph
 V_CRUISE_MIN = 8
-V_CRUISE_MAX = 145
+V_CRUISE_MAX = 169  # 105 mph (stock 145). The speedTooHigh warning still starts at 93 mph, see opendbc interfaces.py
 V_CRUISE_UNSET = 255
 V_CRUISE_INITIAL = 40
 V_CRUISE_INITIAL_EXPERIMENTAL_MODE = 105
