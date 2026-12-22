@@ -192,7 +192,8 @@ class HudRenderer(Widget):
     self._draw_model_source(rect)
 
     if self._radar_badge:
-      self._radar_badge.render(rect, self._font_badge, self._font_badge)
+      right_blind_spot = ui_state.blindspot and ui_state.sm['carState'].rightBlindspot
+      self._radar_badge.render(rect, self._font_badge, self._font_semi_bold, self._can_draw_top_icons, right_blind_spot)
 
   def render_steering_wheel(self, rect: rl.Rectangle) -> None:
     """Draw the steering wheel centered at the bottom of rect, after render() has updated state."""

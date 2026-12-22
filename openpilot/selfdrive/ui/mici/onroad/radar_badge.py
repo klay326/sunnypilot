@@ -5,8 +5,14 @@ import time
 
 import raylib_nb as rl
 
+from openpilot.common.filter_simple import FirstOrderFilter
+from openpilot.system.ui.lib.application import gui_app
+from openpilot.system.ui.lib.text_measure import measure_text_cached
+
 STATE_PATH = '/data/r4_state.json'
 STALE_S = 5.0          # an alert older than this is treated as over
+WIDTH, HEIGHT = 90, 86
+MARGIN_RIGHT = 50      # clear of the confidence dot on the right edge
 REREAD_S = 0.25        # file read rate, not per frame
 BAR_COLORS = {1: (80, 200, 120), 2: (230, 200, 60), 3: (240, 150, 40), 4: (240, 90, 40), 5: (235, 40, 40)}
 
@@ -28,27 +34,40 @@ def read_state(path: str = STATE_PATH, now: float | None = None):
 class RadarBadge:
   def __init__(self):
     self._state = None
+    self._shown = None  # last alert, kept while fading out
     self._last_read = 0.0
+    self._alpha = FirstOrderFilter(0.0, 0.1, 1 / gui_app.target_fps)
+    self._raised = FirstOrderFilter(0.0, 0.1, 1 / gui_app.target_fps)
 
-  def render(self, rect: rl.Rectangle, font_bold, font_medium) -> None:
+  def render(self, rect: rl.Rectangle, font_band: rl.Font, font_freq: rl.Font, visible: bool, blind_spot: bool) -> None:
+    """Middle right. Slides up while the right blind spot warning is on, since that draws in the lower right."""
     try:
       t = time.monotonic()
       if t - self._last_read > REREAD_S:
         self._state, self._last_read = read_state(), t
-      s = self._state
-      if not s:
+      if self._state:
+        self._shown = self._state
+      alpha = self._alpha.update(bool(self._state) and visible)
+      raised = self._raised.update(blind_spot)
+      if alpha < 1e-2 or not self._shown:
         return
-      w, h = 150, 92
-      x = rect.x + rect.width - w - 56  # clear of the confidence dot on the right edge
-      y = rect.y + rect.height - h - 14
-      r, g, b = BAR_COLORS[s['bars']]
-      rl.draw_rectangle_rounded(rl.Rectangle(x, y, w, h), 0.25, 8, rl.Color(0, 0, 0, 150))
-      rl.draw_rectangle_rounded_lines_ex(rl.Rectangle(x, y, w, h), 0.25, 8, 3, rl.Color(r, g, b, 230))
-      rl.draw_text_ex(font_bold, s['band'], rl.Vector2(x + 14, y + 8), 44, 0, rl.Color(r, g, b, 255))
-      rl.draw_text_ex(font_medium, f"{s['freq']:.1f}", rl.Vector2(x + 14, y + 56), 28, 0, rl.Color(255, 255, 255, 200))
-      for i in range(5):  # 5 signal bars, filled up to s['bars']
-        bh = 10 + i * 6
-        on = i < s['bars']
-        rl.draw_rectangle(int(x + 82 + i * 12), int(y + 74 - bh), 9, bh, rl.Color(r, g, b, 255) if on else rl.Color(255, 255, 255, 50))
+      s = self._shown
+
+      x = rect.x + rect.width - WIDTH - MARGIN_RIGHT
+      y_middle, y_top = rect.y + (rect.height - HEIGHT) / 2, rect.y + 8
+      y = y_middle + (y_top - y_middle) * raised
+      color = rl.Color(*BAR_COLORS[s['bars']], int(255 * alpha))
+      rl.draw_rectangle_rounded(rl.Rectangle(x, y, WIDTH, HEIGHT), 0.3, 10, rl.Color(0, 0, 0, int(150 * alpha)))
+
+      size = measure_text_cached(font_band, s['band'], 38)
+      rl.draw_text_ex(font_band, s['band'], rl.Vector2(x + (WIDTH - size.x) / 2, y + 5), 38, 0, color)
+      seg_w, gap = 11, 4
+      seg_x = x + (WIDTH - 5 * seg_w - 4 * gap) / 2
+      for i in range(5):
+        seg_color = color if i < s['bars'] else rl.Color(255, 255, 255, int(55 * alpha))
+        rl.draw_rectangle_rounded(rl.Rectangle(seg_x + i * (seg_w + gap), y + 46, seg_w, 7), 0.6, 4, seg_color)
+      freq = f"{s['freq']:.1f}"
+      size = measure_text_cached(font_freq, freq, 24)
+      rl.draw_text_ex(font_freq, freq, rl.Vector2(x + (WIDTH - size.x) / 2, y + 57), 24, 0, rl.Color(255, 255, 255, int(190 * alpha)))
     except Exception:
       pass
