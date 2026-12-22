@@ -14,6 +14,11 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.common.filter_simple import FirstOrderFilter
 
+try:  # the R4 radar badge is display only; any failure must leave the stock HUD untouched
+  from openpilot.selfdrive.ui.mici.onroad.radar_badge import RadarBadge
+except Exception:
+  RadarBadge = None
+
 
 # Constants
 SET_SPEED_NA = 255
@@ -107,6 +112,8 @@ class HudRenderer(Widget):
     self._font_display: rl.Font = gui_app.font(FontWeight.DISPLAY)
 
     self._torque_bar = TorqueBar()
+    self._radar_badge = RadarBadge() if RadarBadge else None
+    self._font_badge: rl.Font = gui_app.font(FontWeight.AUDIOWIDE)
 
     self._txt_wheel: rl.Texture = gui_app.texture('icons_mici/wheel.png', WHEEL_SIZE, WHEEL_SIZE)
     self._txt_wheel_highlight = glow_highlight_texture('icons_mici/wheel.png', WHEEL_SIZE)
@@ -183,6 +190,9 @@ class HudRenderer(Widget):
       self._draw_set_speed(rect)
 
     self._draw_model_source(rect)
+
+    if self._radar_badge:
+      self._radar_badge.render(rect, self._font_badge, self._font_badge)
 
   def render_steering_wheel(self, rect: rl.Rectangle) -> None:
     """Draw the steering wheel centered at the bottom of rect, after render() has updated state."""
