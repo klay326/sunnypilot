@@ -191,7 +191,8 @@ class HudRenderer(Widget):
 
     if self._radar_badge:
       try:
-        self._radar_badge.render(rect, self._font_theme, self._font_theme)
+        right_blind_spot = ui_state.blindspot and ui_state.sm['carState'].rightBlindspot
+        self._radar_badge.render(rect, self._font_theme, self._font_semi_bold, self._can_draw_top_icons, right_blind_spot)
       except Exception:
         pass
 
