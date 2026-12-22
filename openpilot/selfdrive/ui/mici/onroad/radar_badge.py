@@ -39,7 +39,7 @@ class RadarBadge:
       if not s:
         return
       w, h = 150, 92
-      x = rect.x + rect.width - w - 21
+      x = rect.x + rect.width - w - 56  # clear of the confidence dot on the right edge
       y = rect.y + rect.height - h - 14
       r, g, b = BAR_COLORS[s['bars']]
       rl.draw_rectangle_rounded(rl.Rectangle(x, y, w, h), 0.25, 8, rl.Color(0, 0, 0, 150))
