@@ -7,14 +7,16 @@ from collections.abc import Callable
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.layouts import HBoxLayout
 from openpilot.system.ui.widgets.icon_widget import IconWidget
-from openpilot.system.ui.widgets.label import UnifiedLabel, gui_label
+from openpilot.system.ui.widgets.label import gui_label
+from openpilot.selfdrive.ui.mici.layouts.stats import model_name, msg, safe, temp
+from openpilot.selfdrive.ui.mici.widgets.card import draw_card, draw_icon, draw_text, ACCENT, INK, MUTED
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.system.version import RELEASE_BRANCHES
 
 HEAD_BUTTON_FONT_SIZE = 40
 HOME_PADDING = 8
-ALERTS_ZONE_WIDTH = 180
+BUTTON_Y, BUTTON_HEIGHT, BUTTON_GAP = 156, 76, 8
+INFO_REFRESH_S = 0.5
 
 NetworkType = log.DeviceState.NetworkType
 
@@ -130,6 +132,8 @@ class MiciHomeLayout(Widget):
     super().__init__()
     self._on_settings_click: Callable | None = None
     self._on_alerts_click: Callable | None = None
+    self._on_stats_click: Callable | None = None
+    self._on_updates_click: Callable | None = None
     self._alert_count_callback: Callable[[], int] | None = None
 
     self._mouse_down_t: None | float = None
@@ -147,21 +151,24 @@ class MiciHomeLayout(Widget):
     self._alerts_pill = AlertsPill()
 
     self._status_bar_layout = HBoxLayout([
-      IconWidget("icons_mici/settings.png", (48, 48), opacity=0.9),
-      NetworkIcon(),
       self._experimental_icon,
       self._egpu_icon,
       self._egpu_icon_gray,
       self._body_icon,
       self._mic_icon,
-    ], spacing=18)
+      NetworkIcon(),
+    ], spacing=14)
 
-    self._openpilot_label = UnifiedLabel("Hi, Klay!", font_size=96, font_weight=FontWeight.DISPLAY, max_width=480, wrap_text=False)
-    self._version_label = UnifiedLabel("", font_size=36, font_weight=FontWeight.ROMAN, max_width=480, wrap_text=False)
-    self._large_version_label = UnifiedLabel("", font_size=64, text_color=rl.GRAY, font_weight=FontWeight.ROMAN, max_width=480, wrap_text=False)
-    self._date_label = UnifiedLabel("", font_size=36, text_color=rl.GRAY, font_weight=FontWeight.ROMAN, max_width=480, wrap_text=False)
-    self._branch_label = UnifiedLabel("", font_size=36, text_color=rl.GRAY, font_weight=FontWeight.ROMAN, scroll=True)
-    self._version_commit_label = UnifiedLabel("", font_size=36, text_color=rl.GRAY, font_weight=FontWeight.ROMAN, max_width=480, wrap_text=False)
+    # label, icon, callback name
+    self._buttons = (
+      ("Settings", gui_app.texture("icons_mici/settings.png", 40, 40), "_on_settings_click"),
+      ("Stats", gui_app.texture("icons_mici/settings/device/info.png", 40, 40), "_on_stats_click"),
+      ("Updates", gui_app.texture("icons_mici/settings/device/update.png", 40, 40), "_on_updates_click"),
+    )
+    self._pressed_button: int | None = None
+    self._model_text = ""
+    self._live_text = ""
+    self._next_info_refresh = 0.0
 
   def _update_state(self):
     if self.is_pressed and not self._is_pressed_prev:
@@ -182,22 +189,48 @@ class MiciHomeLayout(Widget):
 
   def set_callbacks(self, on_settings: Callable | None = None, on_alerts: Callable | None = None,
                     alert_count_callback: Callable[[], int] | None = None,
-                    max_severity_callback: Callable[[], int | None] | None = None):
+                    max_severity_callback: Callable[[], int | None] | None = None,
+                    on_stats: Callable | None = None, on_updates: Callable | None = None):
     self._on_settings_click = on_settings
     self._on_alerts_click = on_alerts
+    self._on_stats_click = on_stats
+    self._on_updates_click = on_updates
     self._alert_count_callback = alert_count_callback
     self._alerts_pill.set_alert_count_callback(alert_count_callback, max_severity_callback)
 
+  def _button_rect(self, idx: int) -> rl.Rectangle:
+    width = (self.rect.width - 2 * HOME_PADDING - 2 * BUTTON_GAP) / 3
+    return rl.Rectangle(self.rect.x + HOME_PADDING + idx * (width + BUTTON_GAP), self.rect.y + BUTTON_Y, width, BUTTON_HEIGHT)
+
+  def _button_at(self, pos: MousePos) -> int | None:
+    for i in range(len(self._buttons)):
+      if rl.check_collision_point_rec(rl.Vector2(pos.x, pos.y), self._button_rect(i)):
+        return i
+    return None
+
+  def _handle_mouse_press(self, mouse_pos: MousePos):
+    self._pressed_button = self._button_at(mouse_pos)
+
   def _handle_mouse_release(self, mouse_pos: MousePos):
+    pressed, self._pressed_button = self._pressed_button, None
     if not self._did_long_press:
-      relative_x = mouse_pos.x - self.rect.x
+      button = self._button_at(mouse_pos)
       has_alerts = self._alert_count_callback and self._alert_count_callback() > 0
-      if has_alerts and relative_x > self.rect.width - ALERTS_ZONE_WIDTH:
-        if self._on_alerts_click:
-          self._on_alerts_click()
-      elif self._on_settings_click:
-        self._on_settings_click()
+      if button is not None or pressed is not None:
+        # sliding on or off a button cancels the tap
+        callback = getattr(self, self._buttons[button][2]) if button is not None and button == pressed else None
+      elif has_alerts and rl.check_collision_point_rec(rl.Vector2(mouse_pos.x, mouse_pos.y), self._alerts_zone()):
+        callback = self._on_alerts_click
+      else:
+        callback = self._on_settings_click
+      if callback:
+        callback()
     self._did_long_press = False
+
+  def _alerts_zone(self) -> rl.Rectangle:
+    # a bit larger than the pill so it is easy to hit
+    r = self._alerts_pill.rect
+    return rl.Rectangle(r.x - 16, self.rect.y, self.rect.x + self.rect.width - r.x + 16, r.height + 20)
 
   def _get_version_text(self) -> tuple[str, str, str, str] | None:
     version = ui_state.params.get("Version")
@@ -217,46 +250,52 @@ class MiciHomeLayout(Widget):
 
     return version, branch, commit[:7], date_str
 
+  @staticmethod
+  def _get_live_text() -> str:
+    """One line of live device info. Anything not received yet shows as --."""
+    return "   ".join((
+      safe(lambda: temp(max(msg("deviceState").cpuTempC))),
+      "MEM " + safe(lambda: f"{msg('deviceState').memoryUsagePercent}%"),
+      "FREE " + safe(lambda: f"{msg('deviceState').freeSpacePercent:.0f}%"),
+      safe(lambda: f"{msg('pandaStates')[0].voltage / 1000:.1f}V"),
+      safe(lambda: f"{msg('deviceState').powerDrawW:.1f}W"),
+    ))
+
   def _render(self, _):
-    # TODO: why is there extra space here to get it to be flush?
-    text_pos = rl.Vector2(self.rect.x - 2 + HOME_PADDING, self.rect.y - 16)
-    self._openpilot_label.set_position(text_pos.x, text_pos.y)
-    self._openpilot_label.render()
+    now = rl.get_time()
+    if now >= self._next_info_refresh:
+      self._model_text = safe(model_name)
+      self._live_text = self._get_live_text()
+      self._next_info_refresh = now + INFO_REFRESH_S
 
+    x, y, width = self.rect.x + 14, self.rect.y, self.rect.width - 28
+    draw_text("Hi, Klay!", x, y + 4, 54, INK, FontWeight.AUDIOWIDE)
+    draw_text(self._model_text, x, y + 64, 28, ACCENT, FontWeight.SEMI_BOLD, max_width=width)
     if self._version_text is not None:
-      # release branch
-      release_branch = self._version_text[1] in RELEASE_BRANCHES
-      version_pos = rl.Rectangle(text_pos.x, text_pos.y + self._openpilot_label.font_size + 16, 100, 44)
-      self._version_label.set_text(self._version_text[0])
-      self._version_label.set_position(version_pos.x, version_pos.y)
-      self._version_label.render()
+      version, branch, commit, date = self._version_text
+      draw_text("  |  ".join(t for t in (branch, commit, date) if t), x, y + 97, 22, MUTED, max_width=width)
+    draw_text(self._live_text, x, y + 124, 22, INK, max_width=width)
 
-      self._date_label.set_text(" " + self._version_text[3])
-      self._date_label.set_position(version_pos.x + self._version_label.text_width + 10, version_pos.y)
-      self._date_label.render()
-
-      self._branch_label.set_max_width(gui_app.width - self._version_label.text_width - self._date_label.text_width - 32)
-      self._branch_label.set_text(" " + ("release" if release_branch else self._version_text[1]))
-      self._branch_label.set_position(version_pos.x + self._version_label.text_width + self._date_label.text_width + 20, version_pos.y)
-      self._branch_label.render()
-
-      if not release_branch:
-        # 2nd line
-        self._version_commit_label.set_text(self._version_text[2])
-        self._version_commit_label.set_position(version_pos.x, version_pos.y + self._date_label.font_size + 7)
-        self._version_commit_label.render()
-
-    # ***** Center-aligned bottom section icons *****
+    # status icons, top right
     self._experimental_icon.set_visible(ui_state.experimental_mode)
     self._egpu_icon.set_visible(ui_state.usbgpu and ui_state.usbgpu_compiled)
     self._egpu_icon_gray.set_visible(ui_state.usbgpu and not ui_state.usbgpu_compiled)
     self._mic_icon.set_visible(ui_state.recording_audio)
     self._body_icon.set_visible(ui_state.is_body)
 
-    footer_rect = rl.Rectangle(self.rect.x + HOME_PADDING, self.rect.y + self.rect.height - 48, self.rect.width - HOME_PADDING, 48)
-    self._status_bar_layout.render(footer_rect)
-
-    # TODO: add alignment to hboxlayout and add to there
-    self._alerts_pill.set_position(self.rect.x + self.rect.width - self._alerts_pill.rect.width - HOME_PADDING,
-                                   self.rect.y + self.rect.height - self._alerts_pill.rect.height)
+    has_alerts = bool(self._alert_count_callback and self._alert_count_callback() > 0)
+    right = self.rect.x + self.rect.width - HOME_PADDING
+    self._alerts_pill.set_position(right - self._alerts_pill.rect.width, y + 6)
     self._alerts_pill.render()
+    if has_alerts:
+      right = self._alerts_pill.rect.x - 10
+
+    icons = [w for w in self._status_bar_layout.widgets if w.is_visible]
+    icons_width = sum(w.rect.width for w in icons) + 14 * (len(icons) - 1)
+    self._status_bar_layout.render(rl.Rectangle(right - icons_width, y + 6, icons_width, 52))
+
+    for i, (label, icon, _) in enumerate(self._buttons):
+      r = self._button_rect(i)
+      draw_card(r, self.is_pressed and self._pressed_button == i)
+      draw_icon(icon, r.x + 12, r.y + (r.height - 32) / 2, 32)
+      draw_text(label, r.x + 51, r.y + (r.height - 26) / 2, 26, INK, FontWeight.BOLD, max_width=r.width - 58)

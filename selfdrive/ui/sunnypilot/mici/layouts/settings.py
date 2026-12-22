@@ -4,10 +4,15 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+from collections.abc import Callable
+
 from openpilot.selfdrive.ui.mici.layouts.settings import settings as OP
 from openpilot.selfdrive.ui.mici.layouts.settings.settings import SettingsBigButton
 from openpilot.selfdrive.ui.mici.layouts.settings.device import DeviceLayoutMici
-from openpilot.selfdrive.ui.mici.widgets.button import BigCircleButton
+from openpilot.selfdrive.ui.mici.layouts.stats import StatsLayout, model_name, param, safe
+from openpilot.selfdrive.ui.mici.layouts.updates import UpdatesLayout
+from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigCircleButton
+from openpilot.selfdrive.ui.mici.widgets.card import Card, CardColumn
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.sunnylink import SunnylinkLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.models import ModelsLayoutMici
@@ -17,6 +22,7 @@ from openpilot.system.ui.lib.multilang import tr
 
 ICON_SIZE = 70
 BIG_ICON_SIZE = 110
+NETWORK_NAMES = {"none": "Offline", "wifi": "Wi-Fi", "cell2G": "2G", "cell3G": "3G", "cell4G": "LTE", "cell5G": "5G", "ethernet": "Ethernet"}
 
 
 class SettingsLayoutSP(OP.SettingsLayout):
@@ -54,23 +60,40 @@ class SettingsLayoutSP(OP.SettingsLayout):
     self._disable_offroad_btn.set_click_callback(lambda: self._handle_always_offroad(False))
     self._disable_offroad_btn.set_visible(lambda: ui_state.always_offroad)
 
-    items = self._scroller._items.copy()
+    toggles_btn, network_btn, device_btn, self._pair_btn, firehose_btn, developer_btn = self._scroller._items
+    stats_panel, updates_panel = StatsLayout(), UpdatesLayout()
 
-    items.insert(1, sunnylink_btn)
-    items.insert(2, models_btn)
+    def card(btn: BigButton, title: str, subtitle: Callable[[], str]) -> Card:
+      # same icon and same tap action as the stock button
+      return Card(title, subtitle, btn._txt_icon, btn._handle_mouse_release)
 
-    # front slots (only one ever visible at a time): exit-always-offroad, then enable-onroad
-    items.insert(0, self._enable_offroad_btn_onroad)
-    items.insert(0, self._disable_offroad_btn)
-    # end slot: enable-offroad (right of developer)
-    items.append(self._enable_offroad_btn_offroad)
+    cards = [
+      card(toggles_btn, "Toggles", lambda: "Driving options"),
+      card(models_btn, "Models", lambda: safe(model_name).removeprefix("The ")),
+      card(network_btn, "Network", lambda: safe(lambda: NETWORK_NAMES[str(ui_state.sm["deviceState"].networkType)])),
+      card(device_btn, "Device", lambda: "Power and info"),
+      Card("Stats", lambda: "Live numbers", gui_app.texture("icons_mici/settings/device/info.png", 64, 64), lambda _: gui_app.push_widget(stats_panel)),
+      Card("Updates", lambda: safe(lambda: param("GitBranch")), gui_app.texture("icons_mici/settings/device/update.png", 64, 75),
+           lambda _: gui_app.push_widget(updates_panel)),
+      card(developer_btn, "Developer", lambda: "SSH and debug"),
+      card(sunnylink_btn, "sunnylink", lambda: "On" if ui_state.sunnylink_enabled else "Off"),
+      card(self._pair_btn, "Pairing", lambda: self._pair_btn.get_text().capitalize()),
+      card(firehose_btn, "Firehose", lambda: "Training uploads"),
+    ]
 
     self._scroller._items.clear()
-    for item in items:
-      self._scroller.add_widget(item)
+    # front slots (only one ever visible at a time): exit-always-offroad, then enable-onroad
+    # end slot: enable-offroad
+    self._scroller.add_widgets([
+      self._disable_offroad_btn,
+      self._enable_offroad_btn_onroad,
+      *(CardColumn(cards[i:i + 2]) for i in range(0, len(cards), 2)),
+      self._enable_offroad_btn_offroad,
+    ])
 
   def _update_state(self):
     super()._update_state()
+    self._pair_btn._update_state()  # not drawn itself, but keeps its paired text current
 
   def _handle_always_offroad(self, enable: bool):
 
