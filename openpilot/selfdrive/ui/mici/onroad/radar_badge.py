@@ -16,11 +16,11 @@ def read_state(path: str = STATE_PATH, now: float | None = None):
   try:
     with open(path) as f:
       d = json.load(f)
-    now = time.time() if now is None else now
+    now = time.time() if now is None else now  # noqa: TID251  # compared with a timestamp another process wrote
     if not d.get('active') or now - float(d['t']) > STALE_S:
       return None
     bars = max(1, min(5, int(d['bars'])))
-    return dict(band=str(d['band']), bars=bars, strength=int(d['strength']), freq=float(d['freq']))
+    return {'band': str(d['band']), 'bars': bars, 'strength': int(d['strength']), 'freq': float(d['freq'])}
   except Exception:
     return None
 
