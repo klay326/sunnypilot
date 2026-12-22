@@ -833,7 +833,7 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "Model uncertain at this speed",
       AlertStatus.userPrompt, AlertSize.mid,
       Priority.HIGH, VisualAlert.steerRequired, AudibleAlert.none, 4.),  # chime silenced (Klay); on-screen warning kept
-    ET.NO_ENTRY: NoEntryAlert("Slow down to engage"),
+    # no ET.NO_ENTRY (Klay): cruise can be turned on above 93 mph; the set speed is still capped by V_CRUISE_MAX
   },
 
   EventName.vehicleSensorsInvalid: {
