@@ -4,7 +4,7 @@ from cereal import car, log
 from msgq.visionipc import VisionStreamType
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
-from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer
+from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer, AlertStatus
 from openpilot.selfdrive.ui.mici.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.mici.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.mici.onroad.model_renderer import ModelRenderer
@@ -214,13 +214,19 @@ class AugmentedRoadView(CameraView):
     # Render the base camera view
     super()._render(self._content_rect)
 
+    alert_to_render, not_animating_out = self._alert_renderer.will_render()
+
+    # While an orange or red warning is up, show only the road, the warning and the wheel icon
+    warning = alert_to_render is not None and not not_animating_out and alert_to_render.status != AlertStatus.normal
+    steering_limit = warning and alert_to_render.alert_type.startswith('steerSaturated')  # the bar explains this one
+    self._hud_renderer.set_quiet(warning and not steering_limit)
+
     # Draw all UI overlays
-    self._model_renderer.render(self._content_rect)
+    if not warning:
+      self._model_renderer.render(self._content_rect)
 
     # Fade out bottom of overlays for looks
     rl.draw_texture_ex(self._fade_texture, rl.Vector2(self._content_rect.x, self._content_rect.y), 0.0, 1.0, rl.WHITE)
-
-    alert_to_render, not_animating_out = self._alert_renderer.will_render()
 
     # Hide DMoji when disengaged unless AlwaysOnDM is enabled
     should_draw_dmoji = (not self._hud_renderer.drawing_top_icons() and

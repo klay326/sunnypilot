@@ -10,6 +10,7 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.common.filter_simple import BounceFilter, FirstOrderFilter
 from openpilot.system.hardware import TICI
 from openpilot.system.ui.lib.application import gui_app, FontWeight
+from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import UnifiedLabel
 
@@ -87,6 +88,13 @@ ALERT_CRITICAL_REBOOT = Alert(
   size=AlertSize.full,
   status=AlertStatus.critical,
 )
+
+
+def fit_font_size(font: rl.Font, text: str, size: int, min_size: int, width: float) -> int:
+  """Largest size down to min_size that keeps the text on one line, so it can't wrap into the wheel icon."""
+  while size > min_size and measure_text_cached(font, text, size).x > width:
+    size -= 2
+  return max(size, min_size)
 
 
 class AlertRenderer(Widget, SpeedLimitAlertRenderer):
@@ -323,6 +331,9 @@ class AlertRenderer(Widget, SpeedLimitAlertRenderer):
     if icon_side is not None:
       font_size -= 10
 
+    if can_draw_second_line:
+      font_size = fit_font_size(gui_app.font(FontWeight.DISPLAY), alert_text1, font_size, 48, alert_layout.text_rect.width - ALERT_MARGIN)
+
     color = rl.Color(255, 255, 255, int(255 * 0.9 * self._alpha_filter.x))
 
     text1_y_offset = 11 if font_size >= 70 else 4
@@ -356,6 +367,9 @@ class AlertRenderer(Widget, SpeedLimitAlertRenderer):
         small_font_size = 32
       else:
         small_font_size = 40
+      # letter spacing makes this label a little wider than the measured text
+      small_font_size = fit_font_size(gui_app.font(FontWeight.ROMAN), alert_text2, small_font_size, 26,
+                                      (alert_layout.text_rect.width - ALERT_MARGIN) * 0.94)
       text_rect2 = rl.Rectangle(
         alert_layout.text_rect.x,
         last_line_h,

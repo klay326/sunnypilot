@@ -114,6 +114,7 @@ class HudRenderer(Widget):
 
     self._can_draw_top_icons = True
     self._show_wheel_critical = False
+    self._quiet = False
 
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
     self._radar_badge = RadarBadge() if RadarBadge else None
@@ -140,6 +141,10 @@ class HudRenderer(Widget):
   def set_wheel_critical_icon(self, critical: bool):
     """Set the wheel icon to critical or normal state."""
     self._show_wheel_critical = critical
+
+  def set_quiet(self, quiet: bool):
+    """Hide the steering bar so a warning is easier to read."""
+    self._quiet = quiet
 
   def set_can_draw_top_icons(self, can_draw_top_icons: bool):
     """Set whether to draw the top part of the HUD."""
@@ -182,7 +187,8 @@ class HudRenderer(Widget):
   def _render(self, rect: rl.Rectangle) -> None:
     """Render HUD elements to the screen."""
 
-    self._torque_bar.render(rect)
+    if not self._quiet:
+      self._torque_bar.render(rect)
 
     if self.is_cruise_set:
       self._draw_set_speed(rect)
