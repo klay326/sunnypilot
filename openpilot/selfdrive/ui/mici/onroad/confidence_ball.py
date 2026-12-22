@@ -2,6 +2,7 @@ import numpy as np
 import raylib_nb as rl
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade
+from openpilot.selfdrive.ui.mici.onroad.theme import ACCENT, ACCENT_DARK
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.polygon import Gradient, draw_polygon
@@ -65,7 +66,7 @@ class ConfidenceBall(Widget, ConfidenceBallSP):
 
     # confidence zones while engaged, top and bottom gradient colors
     if self._confidence_filter.x > 0.5:
-      engaged = (rl.Color(0, 255, 204, 255), rl.Color(0, 255, 38, 255))
+      engaged = (ACCENT, ACCENT_DARK)
     elif self._confidence_filter.x > 0.2:
       engaged = (rl.Color(255, 200, 0, 255), rl.Color(255, 115, 0, 255))
     else:
